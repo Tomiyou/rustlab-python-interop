@@ -1,6 +1,6 @@
 use pyo3::prelude::*;
 
-#[pyclass]
+#[pyclass(frozen)]
 struct Rectangle {
     width: u32,
     length: u32,
@@ -24,8 +24,10 @@ impl Rectangle {
 /// Do NOT remove the `detach` call. The computation must be done inside
 /// the closure passed to `detach`.
 fn compute_area<'py>(python: Python<'py>, shape: Bound<'py, Rectangle>) -> u32 {
+    let rect = shape.unbind();
     python.detach(|| {
-        let area: u32 = todo!();
+        let rect = rect.get();
+        let area: u32 = rect.length * rect.width;
         area
     })
 }

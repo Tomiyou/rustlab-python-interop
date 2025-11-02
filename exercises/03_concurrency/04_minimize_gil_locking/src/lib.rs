@@ -30,9 +30,19 @@ fn compute_prime_factors<'python>(
     let numbers: Vec<u64> = numbers.extract()?;
 
     python.detach(|| {
-        for number in numbers {
-            results.insert(number, primes::factors_uniq(number));
-        }
+        std::thread::scope(|scope| {
+            let handles = numbers.iter().map(|number| {
+                scope.spawn(|| {
+                    let num = *number;
+                    (num, primes::factors_uniq(num))
+                })
+            });
+
+            for handle in handles {
+                let (number, vec) = handle.join().unwrap();
+                results.insert(number, vec);
+            }
+        });
     });
 
     let dict = results.into_py_dict(python)?;
