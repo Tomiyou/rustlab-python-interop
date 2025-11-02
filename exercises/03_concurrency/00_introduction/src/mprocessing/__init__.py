@@ -15,7 +15,25 @@ from multiprocessing import Process, Queue
 # Relevant links:
 # - https://docs.python.org/3/library/multiprocessing.html
 def word_count(text: str, n_processes: int) -> int:
-    pass
+    processes = []
+    q = Queue()
+    g = split_into_chunks(text, n_processes)
+
+    for chunk in g:
+        print("Input text", chunk)
+        p = Process(target=word_count_task, args=(chunk, q, ))
+        p.start()
+        processes.append(p)
+
+    for p in processes:
+        p.join()
+
+    sum = 0
+    while not q.empty():
+        sum += q.get()
+        print("have", sum, n_processes)
+
+    return sum
 
 
 # Compute the number of words in `text` and push the result into `result_queue`.

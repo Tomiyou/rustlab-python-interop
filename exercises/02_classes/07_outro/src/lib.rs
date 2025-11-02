@@ -17,9 +17,161 @@
 // returns the discounted price.
 // `SeasonalDiscount` should raise an `ExpiredDiscount` exception if `apply` is called but
 // the current date is outside the discount period.
-use pyo3::prelude::*;
+use chrono::{DateTime, Utc};
+use pyo3::{exceptions::{PyException, PyValueError}, prelude::*};
+
+#[pyclass(subclass)]
+struct Discount {
+    #[pyo3(get)]
+    percentage: f64,
+}
+
+#[pymethods]
+impl Discount {
+    #[new]
+    fn new(percentage: f64) -> PyResult<Self> {
+        if percentage < 0.0 || percentage > 1.0 {
+            return Err(PyValueError::new_err("Percentage must be between 0 and 1"));
+        }
+        Ok(Self { percentage })
+    }
+
+    #[setter]
+    fn set_percentage(&mut self, percentage: f64) -> PyResult<()> {
+        if percentage < 0.0 || percentage > 1.0 {
+            return Err(PyValueError::new_err("Percentage must be between 0 and 1"));
+        }
+
+        self.percentage = percentage;
+        Ok(())
+    }
+
+    fn apply(&self, price: f64) -> f64 {
+        price * (1.0 - self.percentage)
+    }
+}
+
+#[pyclass(extends=Discount)]
+struct SeasonalDiscount {
+    #[pyo3(get)]
+    from_: DateTime<Utc>,
+    #[pyo3(get)]
+    to: DateTime<Utc>,
+}
+
+#[pymethods]
+impl SeasonalDiscount {
+    #[new]
+    fn new(percentage: f64, from_: DateTime<Utc>, to: DateTime<Utc>) -> PyResult<PyClassInitializer<Self>> {
+        let parent = Discount::new(percentage)?;
+
+        println!("Given {:?}", from_);
+        println!("Given {:?}", to);
+        if from_ >= to {
+            println!("Raising PyValueError");
+            return Err(PyValueError::new_err(
+                "`from_` date must be before `to` date",
+            ));
+        } else {
+            println!("NOT Raising PyValueError");
+        }
+
+        let child = Self { to, from_ };
+        let initializer = PyClassInitializer::from(parent).add_subclass(child);
+        Ok(initializer)
+    }
+
+    #[setter]
+    fn set_to(&mut self, to: DateTime<Utc>) -> PyResult<()> {
+        if self.from_ >= to {
+            return Err(PyValueError::new_err(
+                "`from_` date must be before `to` date",
+            ));
+        }
+
+        self.to = to;
+        Ok(())
+    }
+
+    #[setter]
+    fn set_from_(&mut self, from_: DateTime<Utc>) -> PyResult<()> {
+        if from_ >= self.to {
+            return Err(PyValueError::new_err(
+                "`from_` date must be before `to` date",
+            ));
+        }
+
+        self.from_ = from_;
+        Ok(())
+    }
+
+    fn apply(self_: PyRef<'_, Self>, price: f64) -> PyResult<f64> {
+        let current_date = Utc::now();
+        if current_date >= self_.from_ && current_date <= self_.to {
+            let parent = self_.as_super();
+            Ok(price * (1.0 - parent.percentage))
+        } else {
+            Err(PyErr::new::<ExpiredDiscount, _>("The discount is no longer active"))
+        }
+    }
+}
+
+#[pyclass(extends=Discount)]
+struct CappedDiscount {
+    #[pyo3(get)]
+    cap: f64,
+}
+
+#[pymethods]
+impl CappedDiscount {
+    #[new]
+    fn new(percentage: f64, cap: f64) -> PyResult<PyClassInitializer<Self>> {
+        let parent = Discount::new(percentage)?;
+
+        if cap <= 0.0 {
+            return Err(PyValueError::new_err("Cap must be a positive number"));
+        }
+
+        let child = Self { cap };
+        let initializer = PyClassInitializer::from(parent).add_subclass(child);
+        Ok(initializer)
+    }
+
+    #[setter]
+    fn set_cap(&mut self, cap: f64) -> PyResult<()> {
+        if cap <= 0.0 {
+            return Err(PyValueError::new_err("Cap must be a positive number"));
+        }
+
+        self.cap = cap;
+        Ok(())
+    }
+
+    fn apply(self_: PyRef<'_, Self>, price: f64) -> f64 {
+        let parent = self_.as_super();
+        let abs_discount = price * parent.percentage;
+        price - abs_discount.min(self_.cap)
+    }
+}
+
+#[pyclass(extends=PyException)]
+struct ExpiredDiscount {
+    msg: String,
+}
+
+#[pymethods]
+impl ExpiredDiscount {
+    #[new]
+    fn new(msg: String) -> Self {
+        Self{ msg }
+    }
+}
 
 #[pymodule]
 fn outro2(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<Discount>()?;
+    m.add_class::<CappedDiscount>()?;
+    m.add_class::<SeasonalDiscount>()?;
+    m.add_class::<ExpiredDiscount>()?;
     Ok(())
 }

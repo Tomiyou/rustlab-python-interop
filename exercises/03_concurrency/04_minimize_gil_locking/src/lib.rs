@@ -1,6 +1,8 @@
+use std::collections::HashMap;
+
 use pyo3::{
     prelude::*,
-    types::{PyDict, PyList},
+    types::{IntoPyDict, PyDict, PyList},
 };
 
 #[pyfunction]
@@ -24,7 +26,17 @@ fn compute_prime_factors<'python>(
     python: Python<'python>,
     numbers: Bound<'python, PyList>,
 ) -> PyResult<Bound<'python, PyDict>> {
-    todo!()
+    let mut results: HashMap<u64, Vec<u64>> = HashMap::new();
+    let numbers: Vec<u64> = numbers.extract()?;
+
+    python.detach(|| {
+        for number in numbers {
+            results.insert(number, primes::factors_uniq(number));
+        }
+    });
+
+    let dict = results.into_py_dict(python)?;
+    Ok(dict)
 }
 
 #[pymodule]

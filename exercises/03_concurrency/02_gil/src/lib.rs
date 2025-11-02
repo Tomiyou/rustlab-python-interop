@@ -20,7 +20,18 @@ fn word_count(text: Bound<'_, PyString>, n_threads: usize) -> PyResult<usize> {
     // directly as an argument, to avoid an extra copy of the string
     let text = text.to_str()?;
 
-    todo!()
+    let chunks = split_into_chunks(text, n_threads);
+    let lala = std::thread::scope(|scope| {
+        let handles = chunks
+            .iter()
+            .map(|chunk| scope.spawn(|| word_count_chunk(chunk)));
+
+        let sum = handles.map(|handle| handle.join().unwrap()).sum();
+
+        sum
+    });
+
+    Ok(lala)
 }
 
 /// Count words in a single chunk of text.

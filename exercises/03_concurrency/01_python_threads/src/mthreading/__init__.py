@@ -17,7 +17,27 @@ from queue import Queue
 # - https://docs.python.org/3/library/threading.html
 # - https://docs.python.org/3/library/queue.html
 def word_count(text: str, n_threads: int) -> int:
-    pass
+    q = Queue()
+    threads = []
+    for chunk in split_into_chunks(text, n_threads):
+        t = Thread(target=word_count_task, args=(chunk, q))
+        threads.append(t)
+
+    for t in threads:
+        t.start()
+
+    for t in threads:
+        t.join()
+
+    results = []
+    while not q.empty():
+        results.append(q.get())
+
+    sum = 0
+    for result in results:
+        sum += result
+
+    return sum
 
 
 # Compute the number of words in `text` and push the result into `result_queue`.
