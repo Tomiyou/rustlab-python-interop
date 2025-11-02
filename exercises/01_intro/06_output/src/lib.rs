@@ -1,9 +1,16 @@
 use pyo3::prelude::*;
 
 #[pyfunction]
-// TODO: Implement a function that returns a list containing the first `n` numbers in Fibonacci's sequence.
-fn fibonacci(/* n: TODO */) /* -> TODO */ {
-    todo!()
+fn fibonacci(n: usize) -> Vec<u32> {
+    let mut seq = Vec::from([0, 1]);
+
+    for i in 1..n {
+        seq.push(seq[i - 1] + seq[i]);
+    }
+
+    let result = &seq[0..n];
+
+    return result.to_vec();
 }
 
 #[pymodule]
